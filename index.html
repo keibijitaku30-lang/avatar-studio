@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fff4f8">
+<title>AVATAR STUDIO v0.2</title>
+<style>
+:root{--pink:#f27eae;--pale:#ffe5ef;--ink:#55434e;--muted:#967f8c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff7fa;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;overscroll-behavior:none}
+button,input{font:inherit}button{border:0;border-radius:13px;background:#ffe7f0;color:#74495e;padding:11px 13px;font-weight:700;touch-action:manipulation}
+button:active{filter:brightness(.97);transform:scale(.985)}
+button.primary{background:var(--pink);color:#fff}
+#app{height:100dvh;min-height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+header{height:52px;flex:none;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #f5dfe9}
+.brand{font-weight:900;color:#df6197;font-size:15px;letter-spacing:.04em}.brand small{display:block;font-size:8px;color:#aa8d9c;letter-spacing:.15em}
+.headActions{display:flex;gap:5px}.headActions button{font-size:11px;padding:8px 9px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;padding:7px}
+#stage{position:relative;flex:1;min-height:180px;border-radius:19px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#fff 0,#fff0f6 70%,#f4e1ea 100%);touch-action:none}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.overlay{position:absolute;top:9px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}
+.pill{font-size:10px;background:#ffffffd9;border:1px solid #f2dce6;border-radius:99px;padding:7px 9px;color:#946a7f}
+.camera{position:absolute;right:9px;top:49px;display:flex;flex-direction:column;gap:6px}
+.camera button{font-size:10px;padding:8px 10px;background:#ffffffdf;border:1px solid #f0dce5}
+.hint{position:absolute;left:9px;bottom:8px;background:#ffffffd9;border-radius:10px;padding:7px 9px;font-size:9px;color:#927d89;pointer-events:none}
+#panel{height:43%;min-height:220px;max-height:390px;background:#fff;border-radius:19px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 20px #dba8bd18}
+.tabs{display:flex;gap:5px;padding:8px;overflow-x:auto;border-bottom:1px solid #f5e6ed;scrollbar-width:none}
+.tabs button{white-space:nowrap;font-size:11px;padding:9px 12px;background:#fff3f7;flex:none}.tabs button.active{background:var(--pink);color:#fff}
+#controls{overflow:auto;padding:11px 13px;min-height:0;overscroll-behavior:contain}
+h3{font-size:14px;margin:0 0 4px}.desc{font-size:10px;color:var(--muted);line-height:1.5;margin-bottom:10px}
+.control{margin:12px 0}.controlHead{display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:6px}.val{color:#df6197;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--pink);touch-action:pan-y}
+.swatches{display:flex;gap:9px;flex-wrap:wrap;margin:9px 0 15px}
+.swatch{width:31px;height:31px;border-radius:50%;padding:0;border:3px solid white;box-shadow:0 0 0 1px #e8d5de}
+.row{display:flex;gap:7px;flex-wrap:wrap}.row button{flex:1;font-size:11px}
+#toast{position:absolute;z-index:5;bottom:45%;left:50%;transform:translate(-50%,10px);opacity:0;transition:.2s;background:#594653;color:white;padding:9px 13px;border-radius:99px;font-size:11px;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+footer{height:20px;flex:none;text-align:center;font-size:9px;color:#a58e9a}
+#error{display:none;position:absolute;inset:0;background:#fff8fb;padding:22px;z-index:4;overflow:auto}
+#error h2{font-size:17px;color:#b64b7b}#error p{font-size:12px;line-height:1.7}
+@media(min-width:760px){main{flex-direction:row}#stage{min-width:0}#panel{width:330px;height:auto;max-height:none;min-height:0}footer{height:22px}}
+@media(max-height:620px) and (max-width:759px){#panel{height:39%;min-height:175px}header{height:45px}.brand{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <div class="brand">AVATAR STUDIO <small>MOBILE FIRST · PROTOTYPE v0.2</small></div>
+ <div class="headActions"><button id="save">保存</button><button id="backup">書出</button><button id="restore">読込</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+</header>
+<main>
+ <section id="stage">
+  <canvas id="view"></canvas>
+  <div class="overlay"><span class="pill">全身プレビュー</span><span class="pill" id="state">起動中</span></div>
+  <div class="camera"><button id="front">正面</button><button id="left">左側面</button><button id="right">右側面</button><button id="fit">全身表示</button></div>
+  <div class="hint">1本指ドラッグ：回転　／　2本指：拡大・縮小</div>
+  <div id="error"><h2>3Dエンジンを読み込めません</h2><p>インターネット接続を確認して、HTTPSで公開したページを開いてください。スマホでHTMLファイルを直接開く方式では、ブラウザの制限で3Dライブラリが動作しない場合があります。</p></div>
+ </section>
+ <section id="panel">
+  <nav class="tabs"><button class="active" data-tab="body">身体</button><button data-tab="face">顔</button><button data-tab="hair">髪・肌</button><button data-tab="clothes">衣装</button><button data-tab="data">保存管理</button></nav>
+  <div id="controls"></div>
+ </section>
+</main>
+<footer>スマートフォン縦画面最適化 · タッチ操作対応</footer>
+</div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const $=s=>document.querySelector(s), canvas=$('#view'), stage=$('#stage');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+scene.add(new THREE.HemisphereLight(0xffffff,0xd7aabd,2));
+const light=new THREE.DirectionalLight(0xffffff,2.1);light.position.set(-3,5,5);scene.add(light);
+const fill=new THREE.DirectionalLight(0xffc5df,1);fill.position.set(3,3,-4);scene.add(fill);
+const orbit=new OrbitControls(camera,canvas);orbit.enableDamping=true;orbit.dampingFactor=.08;orbit.enablePan=false;
+orbit.rotateSpeed=.65;orbit.zoomSpeed=.8;orbit.minDistance=2.8;orbit.maxDistance=8;
+orbit.minPolarAngle=.35;orbit.maxPolarAngle=2.55;orbit.target.set(0,1.45,0);
+const group=new THREE.Group();scene.add(group);
+const materials={skin:new THREE.MeshStandardMaterial({color:'#f3c5b6',roughness:.8}),hair:new THREE.MeshStandardMaterial({color:'#493447',roughness:.85}),top:new THREE.MeshStandardMaterial({color:'#f18ab5',roughness:.8}),bottom:new THREE.MeshStandardMaterial({color:'#8d9bd8',roughness:.8}),shoe:new THREE.MeshStandardMaterial({color:'#fff0f6',roughness:.8}),white:new THREE.MeshStandardMaterial({color:'#fffafa'}),iris:new THREE.MeshStandardMaterial({color:'#8b6bb3'}),dark:new THREE.MeshStandardMaterial({color:'#493447'}),lip:new THREE.MeshStandardMaterial({color:'#c96e86'})};
+const meshes={};
+function ell(name,x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.name=name;group.add(m);meshes[name]=m;return m}
+function limb(name,a,b,r,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A);const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.01,v.length()-2*r),5,12),material);m.position.copy(A.clone().add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());group.add(m);meshes[name]=m;return m}
+// Stylized female-proportioned mannequin base, intentionally lightweight for the first functional test.
+ell('shoeL',-.15,.09,.04,.14,.09,.25,materials.shoe);ell('shoeR',.15,.09,.04,.14,.09,.25,materials.shoe);
+limb('legL',[-.16,.18,0],[-.18,.91,0],.105,materials.skin);limb('legR',[.16,.18,0],[.18,.91,0],.105,materials.skin);
+ell('skirt',0,1.02,0,.36,.22,.25,materials.bottom);
+ell('waist',0,1.29,0,.205,.22,.17,materials.skin);
+ell('torso',0,1.56,0,.30,.36,.20,materials.top);
+ell('bustL',-.135,1.53,.155,.155,.145,.12,materials.top);ell('bustR',.135,1.53,.155,.155,.145,.12,materials.top);
+limb('armL',[-.31,1.72,0],[-.46,1.08,.02],.067,materials.skin);limb('armR',[.31,1.72,0],[.46,1.08,.02],.067,materials.skin);
+ell('handL',-.46,1.03,.02,.07,.10,.06,materials.skin);ell('handR',.46,1.03,.02,.07,.10,.06,materials.skin);
+ell('neck',0,1.91,0,.075,.15,.075,materials.skin);
+ell('head',0,2.23,0,.29,.36,.27,materials.skin);
+ell('haircap',0,2.43,-.035,.305,.22,.285,materials.hair);ell('fringe',0,2.36,.205,.28,.14,.095,materials.hair);
+ell('lockL',-.265,2.19,.02,.07,.29,.085,materials.hair);ell('lockR',.265,2.19,.02,.07,.29,.085,materials.hair);
+ell('eyeWL',-.105,2.24,.247,.066,.045,.018,materials.white);ell('eyeWR',.105,2.24,.247,.066,.045,.018,materials.white);
+ell('eyeL',-.105,2.24,.265,.03,.038,.012,materials.iris);ell('eyeR',.105,2.24,.265,.03,.038,.012,materials.iris);
+ell('pupilL',-.105,2.24,.276,.013,.025,.008,materials.dark);ell('pupilR',.105,2.24,.276,.013,.025,.008,materials.dark);
+ell('mouth',0,2.07,.257,.04,.01,.01,materials.lip);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.MeshBasicMaterial({color:0xf2d9e5,transparent:true,opacity:.55}));floor.rotation.x=-Math.PI/2;floor.position.y=-.015;scene.add(floor);
+
+const defaults={body:{height:100,head:100,shoulder:100,chest:100,waist:100,hips:100,legs:100},face:{eyes:100,faceWidth:100},hair:'#493447',skin:'#f3c5b6',top:'#f18ab5',bottom:'#8d9bd8'};
+let data=JSON.parse(JSON.stringify(defaults));
+function resize(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+function fit(){const h=2.75,dist=(h/2)/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*1.28;camera.position.set(0,1.45,Math.max(dist,camera.aspect<.75?5.5:4.8));orbit.target.set(0,1.45,0);orbit.update()}
+resize();fit();
+function loop(){requestAnimationFrame(loop);orbit.update();renderer.render(scene,camera)}loop();
+$('#state').textContent='3Dモデル表示中';
+
+function apply(){
+ const b=data.body;
+ group.scale.y=b.height/100;
+ meshes.head.scale.set(.29*b.head/100*data.face.faceWidth/100,.36*b.head/100,.27*b.head/100);
+ meshes.haircap.scale.set(.305*b.head/100,.22*b.head/100,.285*b.head/100);
+ meshes.torso.scale.x=.30*b.shoulder/100;
+ meshes.bustL.scale.set(.155*b.chest/100,.145*b.chest/100,.12*b.chest/100);
+ meshes.bustR.scale.set(.155*b.chest/100,.145*b.chest/100,.12*b.chest/100);
+ meshes.waist.scale.x=.205*b.waist/100;meshes.skirt.scale.x=.36*b.hips/100;
+ meshes.legL.scale.y=b.legs/100;meshes.legR.scale.y=b.legs/100;
+ meshes.eyeWL.scale.x=.066*data.face.eyes/100;meshes.eyeWR.scale.x=.066*data.face.eyes/100;
+ materials.hair.color.set(data.hair);materials.skin.color.set(data.skin);materials.top.color.set(data.top);materials.bottom.color.set(data.bottom);
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1700)}
+function slider(label,path,min=70,max=140){const val=path.split('.').reduce((o,k)=>o[k],data);return `<div class="control"><div class="controlHead"><span>${label}</span><span class="val" id="val-${path.replace('.','-')}">${val}%</span></div><input type="range" min="${min}" max="${max}" value="${val}" data-path="${path}"></div>`}
+function setPath(path,value){const p=path.split('.');let o=data;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=value;apply();const v=$('#val-'+path.replace('.','-'));if(v)v.textContent=value+'%'}
+function render(tab){
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ let s='';
+ if(tab==='body')s=`<h3>身体カスタマイズ</h3><div class="desc">スライダーを動かすとキャラクターに反映されます。</div>${slider('身長','body.height',85,115)}${slider('頭の大きさ','body.head',80,125)}${slider('肩幅','body.shoulder',75,130)}${slider('胸部サイズ','body.chest',65,150)}${slider('ウエスト','body.waist',75,130)}${slider('腰幅','body.hips',75,135)}${slider('脚の長さ','body.legs',85,120)}<button id="reset">初期値に戻す</button>`;
+ if(tab==='face')s=`<h3>顔カスタマイズ</h3><div class="desc">顔の幅と目の大きさを調整します。</div>${slider('顔の横幅','face.faceWidth',85,120)}${slider('目の大きさ','face.eyes',75,140)}`;
+ if(tab==='hair')s=`<h3>髪・肌カラー</h3><div class="desc">色をタップすると即時反映されます。</div><b style="font-size:11px">髪色</b><div class="swatches">${['#493447','#211c2b','#9a674e','#e8c18b','#c96b91','#e8e8f0'].map(c=>`<button class="swatch" style="background:${c}" data-color="hair" data-value="${c}"></button>`).join('')}</div><b style="font-size:11px">肌色</b><div class="swatches">${['#f3c5b6','#e6a98f','#c9876c','#f5d7c7'].map(c=>`<button class="swatch" style="background:${c}" data-color="skin" data-value="${c}"></button>`).join('')}</div>`;
+ if(tab==='clothes')s=`<h3>衣装カラー</h3><div class="desc">試作版では基本衣装の色を変更できます。衣装カタログは段階的に追加します。</div><b style="font-size:11px">トップス</b><div class="swatches">${['#f18ab5','#8db7e8','#fff0f6','#594b69','#e8c18b','#a8cba9'].map(c=>`<button class="swatch" style="background:${c}" data-color="top" data-value="${c}"></button>`).join('')}</div><b style="font-size:11px">ボトムス</b><div class="swatches">${['#8d9bd8','#4d526c','#f3c4d8','#7caa9c','#d9b28b'].map(c=>`<button class="swatch" style="background:${c}" data-color="bottom" data-value="${c}"></button>`).join('')}</div>`;
+ if(tab==='data')s=`<h3>保存・バックアップ</h3><div class="desc">端末内保存とJSONファイルの書き出し・読み込みに対応します。</div><div class="row"><button class="primary" id="save2">端末に保存</button><button id="backup2">JSON書き出し</button></div><div style="height:8px"></div><button id="restore2">JSON読み込み</button><p class="desc" style="margin-top:14px">ブラウザのデータ削除に備えて、JSONバックアップも保存してください。</p>`;
+ $('#controls').innerHTML=s;
+ $('#controls').querySelectorAll('[data-path]').forEach(el=>el.addEventListener('input',()=>setPath(el.dataset.path,+el.value)));
+ $('#controls').querySelectorAll('[data-color]').forEach(el=>el.addEventListener('click',()=>{data[el.dataset.color]=el.dataset.value;apply();toast('カラーを変更しました')}));
+ if($('#reset'))$('#reset').onclick=()=>{data=JSON.parse(JSON.stringify(defaults));apply();render('body')};
+ if($('#save2'))$('#save2').onclick=save;
+ if($('#backup2'))$('#backup2').onclick=backup;
+ if($('#restore2'))$('#restore2').onclick=()=>$('#file').click();
+}
+function save(){localStorage.setItem('avatarStudioV02',JSON.stringify(data));toast('この端末に保存しました')}
+function backup(){const blob=new Blob([JSON.stringify({app:'AVATAR_STUDIO',version:2,data},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='avatar-studio-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('バックアップを書き出しました')}
+function restore(f){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.data)throw 0;data={...defaults,...o.data,body:{...defaults.body,...o.data.body},face:{...defaults.face,...o.data.face}};apply();render('body');toast('データを読み込みました')}catch(e){toast('読み込みに失敗しました')}};r.readAsText(f)}
+$('#save').onclick=save;$('#backup').onclick=backup;$('#restore').onclick=()=>$('#file').click();$('#file').onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=''};
+$('#front').onclick=()=>{camera.position.set(0,1.45,5.2);orbit.target.set(0,1.45,0);orbit.update();toast('正面を表示')};
+$('#left').onclick=()=>{camera.position.set(-5.2,1.45,0);orbit.target.set(0,1.45,0);orbit.update();toast('左側面を表示')};
+$('#right').onclick=()=>{camera.position.set(5.2,1.45,0);orbit.target.set(0,1.45,0);orbit.update();toast('右側面を表示')};
+$('#fit').onclick=()=>{fit();toast('全身表示に調整')};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>render(b.dataset.tab));
+try{const old=localStorage.getItem('avatarStudioV02');if(old){data={...defaults,...JSON.parse(old),body:{...defaults.body,...JSON.parse(old).body},face:{...defaults.face,...JSON.parse(old).face}};apply()}}catch(e){}
+render('body');
+</script>
+</body>
+</html>
